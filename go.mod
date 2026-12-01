@@ -1,6 +1,6 @@
 module github.com/robbyt/go-polyscript
 
-go 1.26.2
+go 1.27.4
 
 require (
 	github.com/deepnoodle-ai/risor/v2 v2.2.0
