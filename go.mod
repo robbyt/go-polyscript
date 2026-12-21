@@ -7,7 +7,7 @@ require (
 	github.com/extism/go-sdk v1.7.1
 	github.com/stretchr/testify v1.12.1
 	github.com/tetratelabs/wazero v1.12.0
-	go.starlark.net v0.0.0-20261216210017-a2370b75088e
+	go.starlark.net v0.0.0-20261221180255-43101ead1d42
 )
 
 require (
