@@ -161,16 +161,21 @@ type fenceReader struct {
 
 // readLine handles line n (counting from 1) of the file.
 func (r *fenceReader) readLine(n int, line string) {
-	trimmed := strings.TrimSpace(line)
+	// CommonMark allows at most three spaces before either fence. Leave
+	// deeper indentation (including a tab) in place so the run cannot match.
+	fenceLine := strings.TrimRight(line, " \t\r")
+	for range 3 {
+		fenceLine = strings.TrimPrefix(fenceLine, " ")
+	}
 	switch {
 	case r.fence == "":
-		r.open(n, trimmed)
-	case closesFence(trimmed, r.fence):
+		r.open(n, fenceLine)
+	case closesFence(fenceLine, r.fence):
 		r.close()
 	case r.current != nil:
 		r.body = append(r.body, line)
 	}
-	if trimmed != "" {
+	if trimmed := strings.TrimSpace(line); trimmed != "" {
 		r.previous = trimmed
 	}
 }
@@ -205,7 +210,7 @@ func (r *fenceReader) close() {
 }
 
 // openFence returns the fence run and info string when line, with its
-// surrounding space trimmed, opens a fenced code block. A backtick fence
+// allowed indentation removed, opens a fenced code block. A backtick fence
 // whose info string holds a backtick is inline code, not a fence.
 func openFence(line string) (fence, info string, ok bool) {
 	m := fenceOpen.FindStringSubmatch(line)
@@ -215,7 +220,7 @@ func openFence(line string) (fence, info string, ok bool) {
 	return m[1], m[2], true
 }
 
-// closesFence reports whether line, with its surrounding space trimmed,
+// closesFence reports whether line, with its allowed indentation removed,
 // closes a block opened by fence: a run of the same character, at least as
 // long, with nothing after it.
 func closesFence(line, fence string) bool {
@@ -520,6 +525,26 @@ func TestMarkdownBlocks(t *testing.T) {
 				name:     "backtick fence with a marker",
 				markdown: marker + "\n```go\nx := 1\n\ny := 2\n```\n",
 				expected: []docBlock{{where: "doc.md:2", source: "a.go#x", code: "x := 1\n\ny := 2"}},
+			},
+			{
+				name:     "three spaces can indent both fences",
+				markdown: marker + "\n   ```go\nx := 1\n   ```\t\n",
+				expected: []docBlock{{where: "doc.md:2", source: "a.go#x", code: "x := 1"}},
+			},
+			{
+				name:     "four-space pseudo-fences do not capture a later Go block",
+				markdown: "    ```go\n    ignored\n    ```\n" + marker + "\n~~~go\nx := 1\n~~~\n",
+				expected: []docBlock{{where: "doc.md:5", source: "a.go#x", code: "x := 1"}},
+			},
+			{
+				name:     "a tab reaches the fourth column",
+				markdown: "\t~~~go\n\tignored\n\t~~~\n",
+				expected: nil,
+			},
+			{
+				name:     "an indented run is part of the body",
+				markdown: "```go\n    ```\nx := 1\n```\n",
+				expected: []docBlock{{where: "doc.md:1", code: "    ```\nx := 1"}},
 			},
 			{
 				name:     "tilde fence",
